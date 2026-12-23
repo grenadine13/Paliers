@@ -1,6 +1,6 @@
 // Garde l'app utilisable hors connexion. Changer VERSION à chaque mise en ligne.
 const PREFIXE = 'paliers-';
-const VERSION = PREFIXE + '2';
+const VERSION = PREFIXE + '3';
 const FICHIERS = ['./', 'styles.css', 'manifest.webmanifest', 'js/app.js', 'js/calcul.js', 'js/donnees.js', 'js/graphiques.js',
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];
 

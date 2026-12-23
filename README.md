@@ -1,8 +1,8 @@
 # Paliers
 
-App web pour réduire sa consommation de cigarettes par paliers, à son rythme.
+App web pour réduire par paliers, à son rythme.
 
-- Note chaque cigarette et affiche l'heure de la prochaine, étalée sur la journée.
+- Étale une limite sur la journée et affiche l'heure de la prochaine.
 - Montre les progrès : par jour, par semaine, jours réussis.
 - Fonctionne hors connexion, sans compte ni notification.
 - Les données restent sur l'appareil. Rien n'est envoyé.
