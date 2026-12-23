@@ -1,5 +1,5 @@
 // L'état de l'app : création, modifications, validation, enregistrement sur l'appareil.
-import { jourDe, entreJours, COUPURE, FIN_MAX } from './calcul.js';
+import { jourDe, entreJours, COUPURE, FIN_MAX, JEUDI } from './calcul.js';
 
 export const CLE = 'paliers:v1';
 const LIMITE_MAX = 99;
@@ -11,6 +11,7 @@ export function nouvelEtat({ jour, depart, debut, fin }) {
     app: 'paliers', version: 1, creeLe: jour, depart,
     paliers: [{ debut: jour, limite: depart }],
     heures: Array.from({ length: 7 }, () => ({ debut, fin })),
+    premierJour: JEUDI,
     prixPaquet: null, parPaquet: 25, derniereSauvegarde: null,
     jours: {}
   };
@@ -140,9 +141,11 @@ export function valider(o) {
   const prix = o.prixPaquet;
   exiger(prix === null || prix === undefined || (Number.isFinite(prix) && prix >= 0 && prix < 1000));
   exiger(entier(o.parPaquet, 1, 200));
+  exiger(o.premierJour === undefined || entier(o.premierJour, 0, 6)); // absent des premières versions
   return {
     app: 'paliers', version: 1, creeLe: o.creeLe, depart: o.depart, paliers,
     heures: o.heures.map(lirePeriode),
+    premierJour: o.premierJour === undefined ? JEUDI : o.premierJour,
     prixPaquet: prix || null, parPaquet: o.parPaquet,
     derniereSauvegarde: entier(o.derniereSauvegarde, 1, 8.64e15) ? o.derniereSauvegarde : null,
     jours
@@ -171,6 +174,16 @@ export function enregistrer(etat, stockage) {
     const ancien = stockage.getItem(CLE);
     if (ancien !== null && lire(ancien)) stockage.setItem(CLE + ':copie', ancien);
     stockage.setItem(CLE, JSON.stringify(etat));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Efface tout ce que l'app a enregistré, et rien d'autre : l'adresse est partagée.
+export function toutEffacer(stockage) {
+  try {
+    [CLE + ':copie', CLE + ':abime', CLE].forEach(k => stockage.removeItem(k));
     return true;
   } catch (e) {
     return false;

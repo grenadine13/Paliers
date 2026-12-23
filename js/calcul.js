@@ -31,9 +31,10 @@ export function entreJours(debut, fin) {
   return Math.round((utc(fin) - utc(debut)) / 864e5);
 }
 
-// Semaine du jeudi au mercredi.
-export function debutSemaine(jour) {
-  return decaler(jour, -((versDate(jour).getDay() + 3) % 7));
+export const JEUDI = 4; // premier jour de la semaine, sauf autre choix (0 = dimanche)
+
+export function debutSemaine(jour, premierJour = JEUDI) {
+  return decaler(jour, -((versDate(jour).getDay() - premierJour + 7) % 7));
 }
 
 // Heure locale du jour, même un jour de changement d'heure. minutes peut dépasser 24 h.
@@ -173,7 +174,7 @@ export function bilan(etat, maintenant) {
 export function semaines(etat, maintenant, n) {
   const aujourdhui = jourDe(maintenant);
   const liste = [];
-  for (let s = debutSemaine(etat.creeLe); s <= aujourdhui; s = decaler(s, 7)) {
+  for (let s = debutSemaine(etat.creeLe, etat.premierJour); s <= aujourdhui; s = decaler(s, 7)) {
     const sem = { debut: s, fin: decaler(s, 6), moyenne: null, reussis: 0, remplis: 0 };
     let somme = 0;
     for (let i = 0; i < 7; i++) {

@@ -23,8 +23,9 @@ const fmtCourt = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'shor
 const fmtMois = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric' });
 const fmtArgent = new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
 const fmtMoy = new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 1 });
-const LETTRES = ['J', 'V', 'S', 'D', 'L', 'M', 'M'];
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+// Les sept jours (0 = dimanche), à partir du premier jour choisi.
+const ordreJours = () => JOURS.map((_, i) => (etat.premierJour + i) % 7);
 
 const pl = (n, mot, mots) => n + ' ' + (n > 1 ? mots || mot + 's' : mot);
 const jourLong = j => fmtJour.format(C.versDate(j));
@@ -301,9 +302,9 @@ function ecranAccueil() {
     carteManquants(),
     heures.length > 0 && el('div', { class: 'heures', 'aria-label': 'Cigarettes d’aujourd’hui' },
       heures.map(t => bouton(heure(t), () => feuilleHeure(jour, t), '', { 'aria-label': 'Cigarette de ' + heure(t) + '. Modifier.' }))),
-    el('section', { class: 'carte semaine', 'aria-label': 'Cette semaine' }, LETTRES.map((lettre, i) => {
-      const j = C.decaler(C.debutSemaine(jour), i);
-      return caseJour(j, el('span', { class: 'lettre' }, lettre));
+    el('section', { class: 'carte semaine', 'aria-label': 'Cette semaine' }, ordreJours().map((n, i) => {
+      const j = C.decaler(C.debutSemaine(jour, etat.premierJour), i);
+      return caseJour(j, el('span', { class: 'lettre' }, JOURS[n][0]));
     }))
   ];
 }
@@ -355,7 +356,7 @@ function ecranHistorique() {
   const premier = moisAffiche + '-01';
   const decalMois = n => { const d = C.versDate(premier); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const aller = n => () => { moisAffiche = decalMois(n); rendre(); };
-  const avant = C.entreJours(C.debutSemaine(premier), premier);
+  const avant = C.entreJours(C.debutSemaine(premier, etat.premierJour), premier);
   const nb = C.entreJours(premier, decalMois(1) + '-01');
   return [
     el('h1', null, 'Historique'),
@@ -365,7 +366,7 @@ function ecranHistorique() {
         el('h2', null, fmtMois.format(C.versDate(premier))),
         el('button', { type: 'button', id: 'b-apres', 'aria-label': 'Mois suivant', disabled: moisAffiche >= auj.slice(0, 7), click: aller(1) }, '›')),
       el('div', { class: 'calendrier' },
-        LETTRES.map(l => el('span', { class: 'lettre', 'aria-hidden': 'true' }, l)),
+        ordreJours().map(n => el('span', { class: 'lettre', 'aria-hidden': 'true' }, JOURS[n][0])),
         Array.from({ length: avant }, () => el('span')),
         Array.from({ length: nb }, (_, i) => caseJour(C.decaler(premier, i), el('span', { class: 'no' }, String(i + 1))))),
       legendeStatuts()),
@@ -397,6 +398,7 @@ function ecranProgres() {
   const sem = C.semaines(etat, t, 52);
   const cadre = sem.slice();
   while (cadre.length < 6) cadre.push({ debut: C.decaler(cadre[cadre.length - 1].debut, 7), moyenne: null, reussis: 0, remplis: 0, futur: true });
+  const semaine = ordreJours().map(n => JOURS[n].toLowerCase());
   const nomSem = s => 'semaine du ' + jourCourt(s.debut);
 
   return [
@@ -419,7 +421,7 @@ function ecranProgres() {
       lignes: parJour.slice().reverse().filter(d => d.limite !== null).map(d => [jourCourt(d.j), d.total === null ? 'vide' : String(d.total), String(d.limite)])
     }),
     graphique({
-      titre: 'Moyenne par jour', sousTitre: 'Semaine par semaine, du jeudi au mercredi',
+      titre: 'Moyenne par jour', sousTitre: 'Semaine par semaine, du ' + semaine[0] + ' au ' + semaine[6],
       donnees: cadre.map(s => ({ court: jourCourt(s.debut), valeur: s.moyenne, repere: etat.depart, classe: 'serie', lecture: nomSem(s) + ' : ' + (s.moyenne === null ? 'aucun jour terminé' : fmtMoy.format(s.moyenne) + ' par jour') })),
       repereNom: 'Départ', extremes: true, format: v => fmtMoy.format(v),
       legende: [['serie', 'Moyenne'], ['repere', 'Au départ : ' + etat.depart]],
@@ -461,7 +463,7 @@ function champNombre(valeur, attrs, surValeur) {
 
 function ecranReglages() {
   const info = C.infoPalier(etat, maintenant());
-  const ordre = [4, 5, 6, 0, 1, 2, 3];
+  const ordre = ordreJours();
   return [
     el('h1', null, 'Réglages'),
     el('section', { class: 'carte pile' },
@@ -472,7 +474,12 @@ function ecranReglages() {
     el('section', { class: 'carte pile' },
       el('div', null, el('h2', null, 'Mes heures habituelles'), el('p', { class: 'note' }, 'Vos cigarettes sont étalées entre ces heures. La fin peut dépasser minuit.')),
       ordre.map(rangJourType),
-      bouton('Appliquer les heures du jeudi à tous les jours', () => modifier(e => { e.heures = e.heures.map(() => Object.assign({}, e.heures[4])); }), '', { id: 'b-tous' })),
+      bouton('Appliquer les heures du ' + JOURS[ordre[0]].toLowerCase() + ' à tous les jours', () => modifier(e => { e.heures = e.heures.map(() => Object.assign({}, e.heures[ordre[0]])); }), '', { id: 'b-tous' })),
+    el('section', { class: 'carte pile' },
+      el('label', { class: 'rang' }, el('h2', null, 'Ma semaine débute le'),
+        el('select', { id: 'c-semaine', change: ev => modifier(e => { e.premierJour = Number(ev.target.value); }) },
+          [1, 2, 3, 4, 5, 6, 0].map(n => el('option', { value: n, selected: n === etat.premierJour }, JOURS[n].toLowerCase())))),
+      el('p', { class: 'note' }, 'Regroupe autrement vos semaines, sans toucher à vos données.')),
     el('section', { class: 'carte pile' }, el('h2', null, 'Prix'),
       el('label', { class: 'rang' }, 'Prix d’un paquet ($)', champNombre(etat.prixPaquet, { min: 0, max: 999, step: '0.01', id: 'c-prix' }, v => { etat.prixPaquet = v > 0 && v < 1000 ? v : null; })),
       el('label', { class: 'rang' }, 'Cigarettes par paquet', champNombre(etat.parPaquet, { min: 1, max: 200, step: 1, id: 'c-paquet' }, v => { if (Number.isInteger(v) && v >= 1 && v <= 200) etat.parPaquet = v; }))),
@@ -480,8 +487,35 @@ function ecranReglages() {
       el('p', { class: 'note' }, 'Vos données sont seulement sur cet appareil. Supprimer l’app les efface. ' +
         (etat.derniereSauvegarde ? 'Dernière sauvegarde : ' + jourLong(C.jourDe(etat.derniereSauvegarde)) + '.' : 'Aucune sauvegarde pour l’instant.')),
       bouton('Créer une sauvegarde', sauvegarder, 'plein', { id: 'b-sauver' }),
-      boutonRestaurer())
+      boutonRestaurer()),
+    el('section', { class: 'carte pile' }, el('h2', null, 'Repartir à neuf'),
+      el('p', { class: 'note' }, 'Efface tout ce qui est noté dans l’app et revient à l’écran de départ.'),
+      bouton('Tout réinitialiser', feuilleEffacer, 'retrait', { id: 'b-effacer' }))
   ];
+}
+
+function feuilleEffacer() {
+  const nb = Object.keys(etat.jours).filter(j => C.totalDu(etat, j) !== null).length;
+  ouvrir('Tout effacer?',
+    el('p', null, 'Vos cigarettes (' + pl(nb, 'jour rempli', 'jours remplis') + '), vos envies surmontées, vos paliers et vos réglages seront effacés de cet appareil.'),
+    el('p', null, el('strong', null, 'C’est définitif.'), ' Seul un fichier de sauvegarde permettrait de les retrouver. ' +
+      (etat.derniereSauvegarde ? 'Dernière sauvegarde : ' + jourLong(C.jourDe(etat.derniereSauvegarde)) + ', ' + heure(etat.derniereSauvegarde) + '.' : 'Aucune sauvegarde pour l’instant.')),
+    bouton('Créer une sauvegarde d’abord', async () => { await sauvegarder(); feuilleEffacer(); }, 'plein'),
+    bouton('Tout effacer', () => {
+      let ok = false;
+      try { ok = D.toutEffacer(localStorage); } catch (e) { /* stockage refusé */ }
+      feuille.close();
+      if (!ok) { alerter('Vos données n’ont pas pu être effacées. Fermez puis rouvrez l’app.'); return; }
+      repartir();
+    }, 'retrait'));
+}
+
+// Revient à l'écran de départ, sans rien garder en mémoire.
+function repartir() {
+  etat = null; probleme = null; annulation = null; moisAffiche = null; brouillon = {}; onglet = 'accueil';
+  alerter('');
+  rendre();
+  scrollTo(0, 0);
 }
 
 async function sauvegarder() {
@@ -631,5 +665,8 @@ if (probleme === 'stockage') alerter('Le stockage est bloqué dans ce navigateur
 rendre();
 setInterval(battre, 1000);
 document.addEventListener('visibilitychange', reprendre);
-window.addEventListener('storage', reprendre);
+window.addEventListener('storage', ev => {
+  if (ev.key === D.CLE && ev.newValue === null) { if (feuille.open) feuille.close(); repartir(); } // tout effacé dans une autre fenêtre
+  else reprendre();
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
