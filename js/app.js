@@ -113,14 +113,14 @@ function legendeStatuts() {
 
 // ---------- Aujourd'hui ----------
 
-function fumer() {
+function noter() {
   if (Date.now() - dernierToucher < 1200) return; // double toucher
   dernierToucher = Date.now();
   modifier(e => {
-    const { jour, ts } = D.noterCigarette(e, maintenant());
+    const { jour, ts } = D.noterUne(e, maintenant());
     annulation = {
       texte: 'Noté à ' + heure(ts), fin: Date.now() + 30000,
-      defaire: () => { annulation = null; modifier(x => D.retirerCigarette(x, jour, ts)); },
+      defaire: () => { annulation = null; modifier(x => D.retirerUne(x, jour, ts)); },
       changer: () => feuilleHeure(jour, ts)
     };
   });
@@ -139,9 +139,9 @@ function resister() {
 }
 
 function feuilleHeure(jour, ts) {
-  const champ = el('input', { type: 'time', value: champHeureTs(ts), 'aria-label': 'Heure de la cigarette' });
+  const champ = el('input', { type: 'time', value: champHeureTs(ts), 'aria-label': 'Heure' });
   const erreur = el('p', { class: 'erreur', role: 'alert' });
-  ouvrir('Cigarette de ' + heure(ts),
+  ouvrir('Noté à ' + heure(ts),
     el('label', { class: 'rang' }, 'Heure', champ), erreur,
     bouton('Enregistrer', () => {
       const nouveau = C.tsDeHeure(jour, champ.value);
@@ -151,9 +151,9 @@ function feuilleHeure(jour, ts) {
       modifier(e => D.changerHeure(e, jour, ts, nouveau));
       feuille.close();
     }, 'plein'),
-    bouton('Supprimer cette cigarette', () => {
+    bouton('Supprimer', () => {
       annulation = null;
-      modifier(e => D.retirerCigarette(e, jour, ts));
+      modifier(e => D.retirerUne(e, jour, ts));
       feuille.close();
     }, 'retrait'));
 }
@@ -166,7 +166,7 @@ function feuillePeriode() {
   const erreur = el('p', { class: 'erreur', role: 'alert' });
   const ajustee = etat.jours[jour] && etat.jours[jour].periode;
   ouvrir('Ma journée d’aujourd’hui',
-    el('p', { class: 'note' }, 'Vos cigarettes sont étalées entre ces deux heures. Vos heures habituelles ne changent pas.'),
+    el('p', { class: 'note' }, 'Votre limite du jour est étalée entre ces deux heures. Vos heures habituelles ne changent pas.'),
     el('label', { class: 'rang' }, 'Début', debut),
     el('label', { class: 'rang' }, 'Fin', fin), erreur,
     bouton('Enregistrer pour aujourd’hui', () => {
@@ -211,7 +211,7 @@ function carteManquants() {
   if (!manquants.length) return null;
   const jour = manquants[0];
   const zero = C.limiteDu(etat, jour) === 0;
-  const pas = pasAPas(brouillon.jour === jour ? brouillon.n : 0, 0, 99, 'Cigarettes ce jour-là', n => { brouillon = { jour, n }; });
+  const pas = pasAPas(brouillon.jour === jour ? brouillon.n : 0, 0, 99, 'Nombre ce jour-là', n => { brouillon = { jour, n }; });
   const nom = jour === C.decaler(aujourdhui(), -1) ? 'Hier' : jourLong(jour)[0].toUpperCase() + jourLong(jour).slice(1);
   return el('section', { class: 'carte pile' },
     el('div', { class: 'rang' }, el('h2', null, nom + ', combien?'), pas),
@@ -275,8 +275,8 @@ function ecranAccueil() {
     vivant = { etat: 'zero', jour, maj() {} };
     coeur = el('section', { class: 'carte grand-nombre' },
       el('strong', null, String(b.serieZero)),
-      el('p', { class: 'quoi' }, b.serieZero > 1 ? 'jours sans fumer' : 'jour sans fumer'),
-      el('p', { class: 'note' }, total ? 'Noté. Vos ' + pl(b.totalZero, 'jour') + ' sans fumer comptent toujours.'
+      el('p', { class: 'quoi' }, b.serieZero > 1 ? 'jours à zéro' : 'jour à zéro'),
+      el('p', { class: 'note' }, total ? 'Noté. Vos ' + pl(b.totalZero, 'jour') + ' à zéro comptent toujours.'
         : 'Aujourd’hui s’ajoutera une fois la journée terminée.'),
       el('p', { class: 'note' }, 'Record : ' + pl(b.recordZero, 'jour') + ' · Total : ' + pl(b.totalZero, 'jour')));
   } else {
@@ -294,14 +294,14 @@ function ecranAccueil() {
     (limite > 0 || total > 0) && el('div', { class: 'compte' }, jetons,
       el('p', null, el('strong', null, String(total)), limite > 0 ? ' sur ' + limite + ' aujourd’hui' : ' aujourd’hui')),
     el('div', { class: 'actions' },
-      bouton('J’ai fumé', fumer, 'contour', { id: 'b-fume' }),
+      bouton('J’en note une', noter, 'contour', { id: 'b-noter' }),
       bouton('J’ai résisté', resister, 'plein', { id: 'b-resiste' })),
     el('div', { role: 'status' }, annulation && el('div', { class: 'carte annuler' }, el('p', null, annulation.texte),
       annulation.changer && bouton('Changer l’heure', annulation.changer, 'discret'),
       bouton('Annuler', annulation.defaire, 'discret'))),
     carteManquants(),
-    heures.length > 0 && el('div', { class: 'heures', 'aria-label': 'Cigarettes d’aujourd’hui' },
-      heures.map(t => bouton(heure(t), () => feuilleHeure(jour, t), '', { 'aria-label': 'Cigarette de ' + heure(t) + '. Modifier.' }))),
+    heures.length > 0 && el('div', { class: 'heures', 'aria-label': 'Heures notées aujourd’hui' },
+      heures.map(t => bouton(heure(t), () => feuilleHeure(jour, t), '', { 'aria-label': 'Noté à ' + heure(t) + '. Modifier.' }))),
     el('section', { class: 'carte semaine', 'aria-label': 'Cette semaine' }, ordreJours().map((n, i) => {
       const j = C.decaler(C.debutSemaine(jour, etat.premierJour), i);
       return caseJour(j, el('span', { class: 'lettre' }, JOURS[n][0]));
@@ -321,7 +321,7 @@ function caseJour(j, tete) {
   const dit = j === auj && s !== 'rouge' ? 'en cours' : NOMS_STATUT[s];
   return el('button', {
     type: 'button', disabled: hors, class: j === auj ? 'auj' : '', click: () => feuilleJour(j),
-    'aria-label': jourLong(j) + (hors ? '' : ' : ' + (total === null ? '' : pl(total, 'cigarette') + ', ') + dit)
+    'aria-label': jourLong(j) + (hors ? '' : ' : ' + (total === null ? '' : total + ', ') + dit)
   }, tete, pastille(classe, texte));
 }
 
@@ -331,12 +331,12 @@ function feuilleJour(jour) {
   const total = C.totalDu(etat, jour);
   const limite = C.limiteDu(etat, jour);
   const j = etat.jours[jour];
-  const pas = pasAPas(total || 0, 0, 99, 'Cigarettes ce jour-là');
+  const pas = pasAPas(total || 0, 0, 99, 'Nombre ce jour-là');
   ouvrir(jourLong(jour),
     el('p', { class: 'note' }, 'Limite ce jour-là : ' + limite + '. ' +
       (total === null ? 'Rien n’est inscrit.' : jour === aujourdhui() ? 'Journée en cours.' : 'Résultat : ' + NOMS_STATUT[C.statutDu(etat, jour)] + '.') +
       (j && j.envies ? ' ' + pl(j.envies, 'envie surmontée', 'envies surmontées') + '.' : '')),
-    el('div', { class: 'rang' }, el('strong', null, 'Cigarettes'), pas),
+    el('div', { class: 'rang' }, el('strong', null, 'Nombre'), pas),
     j && j.h.length > 0 && el('div', { class: 'heures' }, j.h.map(t => bouton(heure(t), () => feuilleHeure(jour, t)))),
     bouton('Enregistrer', () => {
       annulation = null;
@@ -392,7 +392,7 @@ function ecranProgres() {
     return {
       j, total, limite, court: jourCourt(j), valeur: total, repere: limite,
       classe: (C.statut(total, limite) === 'rouge' ? 'sus' : 'serie') + (j === auj ? ' cours' : ''),
-      lecture: jourLong(j) + ' : ' + (total === null ? 'vide' : pl(total, 'cigarette')) + (limite === null ? '' : ', limite ' + limite) + (j === auj ? ' (en cours)' : '')
+      lecture: jourLong(j) + ' : ' + (total === null ? 'vide' : total) + (limite === null ? '' : ', limite ' + limite) + (j === auj ? ' (en cours)' : '')
     };
   });
   const sem = C.semaines(etat, t, 52);
@@ -405,19 +405,19 @@ function ecranProgres() {
     el('h1', null, 'Progrès'),
     el('p', { class: 'note' }, 'Depuis le ' + jourLong(etat.creeLe) + ', ' + (b.remplis > 1 ? 'sur ' + b.remplis + ' jours remplis.' : b.remplis ? 'sur 1 jour rempli.' : 'les chiffres commencent demain.')),
     el('div', { class: 'tuiles' },
-      tuile('Cigarettes non fumées', String(Math.max(0, b.nonFumees)), b.nonFumees < 0 ? pl(-b.nonFumees, 'cigarette') + ' de plus que votre départ' : depart),
+      tuile('En moins', String(Math.max(0, b.enMoins)), b.enMoins < 0 ? -b.enMoins + ' de plus que votre départ' : depart),
       b.argent === null
         ? el('div', { class: 'tuile' }, el('p', { class: 'nom' }, 'Argent économisé'), bouton('Ajouter le prix', () => aller('reglages'), 'discret'))
         : tuile('Argent économisé', fmtArgent.format(Math.max(0, b.argent)), depart),
       tuile('Jours réussis', String(b.reussis), 'sur ' + pl(b.remplis, 'jour rempli', 'jours remplis')),
       tuile('Envies surmontées', String(b.envies), 'depuis le début'),
-      b.totalZero > 0 && tuile('Jours sans fumer', String(b.totalZero), 'au total'),
-      b.totalZero > 0 && tuile('Record sans fumer', String(b.recordZero), b.recordZero > 1 ? 'jours de suite' : 'jour')),
+      b.totalZero > 0 && tuile('Jours à zéro', String(b.totalZero), 'au total'),
+      b.totalZero > 0 && tuile('Record à zéro', String(b.recordZero), b.recordZero > 1 ? 'jours de suite' : 'jour')),
     graphique({
-      titre: 'Cigarettes par jour', sousTitre: nbJours > 27 ? 'Les 4 dernières semaines' : 'Les derniers jours',
+      titre: 'Nombre par jour', sousTitre: nbJours > 27 ? 'Les 4 dernières semaines' : 'Les derniers jours',
       donnees: parJour, repereNom: 'Limite',
       legende: [['serie', 'Dans la limite'], ['sus', 'Au-dessus'], ['repere', 'Limite']].concat(parJour[nbJours - 1].total ? [['serie cours', 'En cours']] : [], parJour.some(d => d.total === 0) ? [['zero', 'Zéro']] : []),
-      entetes: ['Jour', 'Fumées', 'Limite'],
+      entetes: ['Jour', 'Nombre', 'Limite'],
       lignes: parJour.slice().reverse().filter(d => d.limite !== null).map(d => [jourCourt(d.j), d.total === null ? 'vide' : String(d.total), String(d.limite)])
     }),
     graphique({
@@ -469,10 +469,10 @@ function ecranReglages() {
     el('section', { class: 'carte pile' },
       el('div', { class: 'rang' }, el('div', null, el('h2', null, 'Palier'), el('p', { class: 'note' }, info.limite + ' par jour depuis ' + pl(info.jours, 'jour'))),
         bouton('Changer', feuillePalier, '', { id: 'b-palier' })),
-      el('div', { class: 'rang' }, el('div', null, el('h2', null, 'Au départ'), el('p', { class: 'note' }, 'Sert à compter les cigarettes non fumées')),
-        pasAPas(etat.depart, 1, 99, 'Cigarettes par jour au départ', v => { relire(); etat.depart = v; enregistrer(); }))),
+      el('div', { class: 'rang' }, el('div', null, el('h2', null, 'Au départ'), el('p', { class: 'note' }, 'Votre point de comparaison dans Progrès')),
+        pasAPas(etat.depart, 1, 99, 'Nombre par jour au départ', v => { relire(); etat.depart = v; enregistrer(); }))),
     el('section', { class: 'carte pile' },
-      el('div', null, el('h2', null, 'Mes heures habituelles'), el('p', { class: 'note' }, 'Vos cigarettes sont étalées entre ces heures. La fin peut dépasser minuit.')),
+      el('div', null, el('h2', null, 'Mes heures habituelles'), el('p', { class: 'note' }, 'Votre limite du jour est étalée entre ces heures. La fin peut dépasser minuit.')),
       ordre.map(rangJourType),
       bouton('Appliquer les heures du ' + JOURS[ordre[0]].toLowerCase() + ' à tous les jours', () => modifier(e => { e.heures = e.heures.map(() => Object.assign({}, e.heures[ordre[0]])); }), '', { id: 'b-tous' })),
     el('section', { class: 'carte pile' },
@@ -481,8 +481,8 @@ function ecranReglages() {
           [1, 2, 3, 4, 5, 6, 0].map(n => el('option', { value: n, selected: n === etat.premierJour }, JOURS[n].toLowerCase())))),
       el('p', { class: 'note' }, 'Regroupe autrement vos semaines, sans toucher à vos données.')),
     el('section', { class: 'carte pile' }, el('h2', null, 'Prix'),
-      el('label', { class: 'rang' }, 'Prix d’un paquet ($)', champNombre(etat.prixPaquet, { min: 0, max: 999, step: '0.01', id: 'c-prix' }, v => { etat.prixPaquet = v > 0 && v < 1000 ? v : null; })),
-      el('label', { class: 'rang' }, 'Cigarettes par paquet', champNombre(etat.parPaquet, { min: 1, max: 200, step: 1, id: 'c-paquet' }, v => { if (Number.isInteger(v) && v >= 1 && v <= 200) etat.parPaquet = v; }))),
+      el('label', { class: 'rang' }, 'Prix payé ($)', champNombre(etat.prixPaquet, { min: 0, max: 999, step: '0.01', id: 'c-prix' }, v => { etat.prixPaquet = v > 0 && v < 1000 ? v : null; })),
+      el('label', { class: 'rang' }, 'Quantité pour ce prix', champNombre(etat.parPaquet, { min: 1, max: 200, step: 1, id: 'c-quantite' }, v => { if (Number.isInteger(v) && v >= 1 && v <= 200) etat.parPaquet = v; }))),
     el('section', { class: 'carte pile' }, el('h2', null, 'Sauvegarde'),
       el('p', { class: 'note' }, 'Vos données sont seulement sur cet appareil. Supprimer l’app les efface. ' +
         (etat.derniereSauvegarde ? 'Dernière sauvegarde : ' + jourLong(C.jourDe(etat.derniereSauvegarde)) + '.' : 'Aucune sauvegarde pour l’instant.')),
@@ -497,7 +497,7 @@ function ecranReglages() {
 function feuilleEffacer() {
   const nb = Object.keys(etat.jours).filter(j => C.totalDu(etat, j) !== null).length;
   ouvrir('Tout effacer?',
-    el('p', null, 'Vos cigarettes (' + pl(nb, 'jour rempli', 'jours remplis') + '), vos envies surmontées, vos paliers et vos réglages seront effacés de cet appareil.'),
+    el('p', null, 'Vos notes (' + pl(nb, 'jour rempli', 'jours remplis') + '), vos envies surmontées, vos paliers et vos réglages seront effacés de cet appareil.'),
     el('p', null, el('strong', null, 'C’est définitif.'), ' Seul un fichier de sauvegarde permettrait de les retrouver. ' +
       (etat.derniereSauvegarde ? 'Dernière sauvegarde : ' + jourLong(C.jourDe(etat.derniereSauvegarde)) + ', ' + heure(etat.derniereSauvegarde) + '.' : 'Aucune sauvegarde pour l’instant.')),
     bouton('Créer une sauvegarde d’abord', async () => { await sauvegarder(); feuilleEffacer(); }, 'plein'),
@@ -564,8 +564,8 @@ function ecranDebut() {
   const installee = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const heureDerniere = el('input', { type: 'time', value: champHeureTs(maintenant()) });
   const rangDerniere = el('label', { class: 'rang', hidden: true }, 'Heure de la dernière', heureDerniere);
-  const depart = pasAPas(10, 1, 99, 'Cigarettes par jour');
-  const deja = pasAPas(0, 0, 99, 'Cigarettes déjà fumées aujourd’hui', v => { rangDerniere.hidden = v === 0; });
+  const depart = pasAPas(10, 1, 99, 'Nombre par jour');
+  const deja = pasAPas(0, 0, 99, 'Nombre déjà atteint aujourd’hui', v => { rangDerniere.hidden = v === 0; });
   const debut = el('input', { type: 'time', value: '07:00' });
   const fin = el('input', { type: 'time', value: '23:00' });
   const erreur = el('p', { class: 'erreur', role: 'alert' });
@@ -577,8 +577,8 @@ function ecranDebut() {
     const nouveau = D.nouvelEtat({ jour, depart: depart.lire(), debut: periode.debut, fin: periode.fin });
     if (deja.lire() > 0) {
       const ts = C.tsDeHeure(jour, heureDerniere.value);
-      if (ts === null || ts > maintenant()) { erreur.textContent = 'L’heure de la dernière cigarette doit être déjà passée.'; return; }
-      D.noterCigarette(nouveau, ts);
+      if (ts === null || ts > maintenant()) { erreur.textContent = 'L’heure de la dernière doit être déjà passée.'; return; }
+      D.noterUne(nouveau, ts);
       nouveau.jours[jour].sans = deja.lire() - 1;
     }
     etat = nouveau;
@@ -590,11 +590,11 @@ function ecranDebut() {
 
   const formulaire = el('div', { class: 'pile' },
     el('section', { class: 'carte pile' },
-      el('div', null, el('h2', null, 'Combien fumez-vous par jour, en ce moment?'), el('p', { class: 'note' }, 'Ce sera votre premier palier.')), depart),
+      el('div', null, el('h2', null, 'Combien par jour, en ce moment?'), el('p', { class: 'note' }, 'Ce sera votre premier palier.')), depart),
     el('section', { class: 'carte pile' },
       el('h2', null, 'Et aujourd’hui, combien jusqu’ici?'), deja, rangDerniere),
     el('section', { class: 'carte pile' },
-      el('div', null, el('h2', null, 'Votre journée habituelle'), el('p', { class: 'note' }, 'Vos cigarettes seront étalées entre ces heures. Vous pourrez les régler jour par jour.')),
+      el('div', null, el('h2', null, 'Votre journée habituelle'), el('p', { class: 'note' }, 'Votre limite du jour sera étalée entre ces heures. Vous pourrez les régler jour par jour.')),
       el('label', { class: 'rang' }, 'Début', debut), el('label', { class: 'rang' }, 'Fin', fin)),
     erreur,
     bouton('Commencer', commencer, 'plein'),

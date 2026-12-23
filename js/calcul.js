@@ -107,16 +107,16 @@ export function prochaine(etat, maintenant) {
   const debut = horodater(jour, periode.debut);
   const fin = horodater(jour, periode.fin);
   const ecart = (fin - debut) / limite;
-  const fumees = totalDu(etat, jour) || 0;
+  const dejaNotees = totalDu(etat, jour) || 0;
   const heures = etat.jours[jour] ? etat.jours[jour].h : [];
   const derniere = heures.length ? Math.max(...heures) : null;
 
-  if (fumees < limite) {
+  if (dejaNotees < limite) {
     // À l'heure ou en retard : écart de base. En avance : le temps qui reste,
-    // réparti sur les cigarettes qui restent, est plus long que l'écart de base.
+    // réparti sur ce qui reste de la limite, est plus long que l'écart de base.
     let ts = derniere === null
-      ? debut + fumees * ecart
-      : derniere + Math.max(ecart, (fin - derniere) / (limite - fumees + 1));
+      ? debut + dejaNotees * ecart
+      : derniere + Math.max(ecart, (fin - derniere) / (limite - dejaNotees + 1));
     ts = Math.ceil(ts / MINUTE - 1e-6) * MINUTE;
     if (ts <= fin) {
       const de = derniere === null ? ts - ecart : derniere;
@@ -149,7 +149,7 @@ export function joursManquants(etat, maintenant) {
 }
 
 export function bilan(etat, maintenant) {
-  const b = { remplis: 0, reussis: 0, nonFumees: 0, argent: null, envies: 0, serieZero: 0, recordZero: 0, totalZero: 0 };
+  const b = { remplis: 0, reussis: 0, enMoins: 0, argent: null, envies: 0, serieZero: 0, recordZero: 0, totalZero: 0 };
   joursTermines(etat, maintenant).forEach(j => {
     const total = totalDu(etat, j);
     if (total === 0) {
@@ -162,11 +162,11 @@ export function bilan(etat, maintenant) {
     if (total === null) return;
     b.remplis++;
     if (reussi(statutDu(etat, j))) b.reussis++;
-    b.nonFumees += etat.depart - total;
+    b.enMoins += etat.depart - total;
   });
   if (totalDu(etat, jourDe(maintenant)) > 0) b.serieZero = 0;
   Object.keys(etat.jours).forEach(j => { b.envies += etat.jours[j].envies; });
-  if (etat.prixPaquet) b.argent = b.nonFumees * etat.prixPaquet / etat.parPaquet;
+  if (etat.prixPaquet) b.argent = b.enMoins * etat.prixPaquet / etat.parPaquet;
   return b;
 }
 

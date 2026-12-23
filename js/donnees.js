@@ -24,7 +24,7 @@ function leJour(etat, jour) {
 
 // ---------- Modifications ----------
 
-export function noterCigarette(etat, ts) {
+export function noterUne(etat, ts) {
   const minute = Math.floor(ts / 60000) * 60000;
   const jour = jourDe(minute);
   const j = leJour(etat, jour);
@@ -34,7 +34,7 @@ export function noterCigarette(etat, ts) {
   return { jour, ts: minute };
 }
 
-export function retirerCigarette(etat, jour, ts) {
+export function retirerUne(etat, jour, ts) {
   const j = leJour(etat, jour);
   const i = j.h.indexOf(ts);
   if (i >= 0) j.h.splice(i, 1);
