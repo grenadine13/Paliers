@@ -24,6 +24,13 @@ test('la semaine va du jeudi au mercredi', () => {
   assert.strictEqual(C.debutSemaine('2026-12-24'), '2026-12-24');
   assert.strictEqual(C.debutSemaine('2026-12-17'), '2026-12-17');
 });
+test('la semaine peut commencer un autre jour', () => {
+  assert.strictEqual(C.debutSemaine('2026-12-23', 1), '2026-12-21');
+  assert.strictEqual(C.debutSemaine('2026-12-21', 1), '2026-12-21');
+  assert.strictEqual(C.debutSemaine('2026-12-20', 1), '2026-12-14');
+  assert.strictEqual(C.debutSemaine('2026-12-23', 0), '2026-12-20');
+  assert.strictEqual(C.debutSemaine('2026-12-23', 3), '2026-12-23');
+});
 test('décaler traverse mois, année et changement d’heure', () => {
   assert.strictEqual(C.decaler('2026-12-31', 1), '2027-01-01');
   assert.strictEqual(C.decaler('2027-03-14', 1), '2027-03-15');
@@ -163,6 +170,17 @@ test('moyenne et jours réussis par semaine', () => {
   assert.strictEqual(s[0].moyenne, 6); assert.strictEqual(s[0].reussis, 2); assert.strictEqual(s[0].remplis, 3);
   assert.strictEqual(s[1].moyenne, null); assert.strictEqual(s[1].remplis, 0);
 });
+test('changer le début de semaine regroupe autrement, sans toucher aux jours', () => {
+  const e = etat({ jour: '2026-12-10' });
+  D.fixerTotal(e, '2026-12-10', 6); D.fixerTotal(e, '2026-12-13', 9); D.fixerTotal(e, '2026-12-14', 2);
+  const jours = JSON.stringify(e.jours), t = ts('2026-12-17', 12);
+  assert.deepStrictEqual(C.semaines(e, t, 52).map(x => [x.debut, x.remplis]), [['2026-12-10', 3], ['2026-12-17', 0]]);
+  e.premierJour = 1;
+  const s = C.semaines(e, t, 52);
+  assert.deepStrictEqual(s.map(x => [x.debut, x.remplis]), [['2026-12-07', 2], ['2026-12-14', 1]]);
+  assert.strictEqual(s[0].moyenne, 7.5);
+  assert.strictEqual(JSON.stringify(e.jours), jours);
+});
 test('jours manquants : du plus récent au plus ancien, sans les ignorés ni aujourd’hui', () => {
   const e = etat();
   D.fixerTotal(e, '2026-12-01', 3); D.ignorerJours(e, ['2026-12-02']);
@@ -226,6 +244,11 @@ test('aller-retour de sauvegarde', () => {
   const e = etat(); D.noterCigarette(e, ts('2026-12-10', 8)); D.fixerPeriode(e, '2026-12-10', { debut: 500, fin: 1500 });
   assert.deepStrictEqual(D.valider(JSON.parse(JSON.stringify(e))), e);
 });
+test('données d’avant ce réglage : la semaine commence le jeudi', () => {
+  const o = JSON.parse(JSON.stringify(etat())); delete o.premierJour;
+  assert.strictEqual(D.valider(o).premierJour, 4);
+  o.premierJour = 0; assert.strictEqual(D.valider(o).premierJour, 0);
+});
 test('fichiers refusés', () => {
   const bon = () => JSON.parse(JSON.stringify(etat()));
   const mauvais = [null, 3, [], {}, { app: 'autre' }];
@@ -239,6 +262,8 @@ test('fichiers refusés', () => {
   varier(o => { o.jours = { '2026-12-10': { h: ['<b>'], sans: 0 } }; });
   varier(o => { o.jours = { 'nimporte': { h: [], sans: 0 } }; });
   varier(o => { o.depart = 'dix'; });
+  varier(o => { o.premierJour = 7; });
+  varier(o => { o.premierJour = 'lundi'; });
   mauvais.forEach((m, i) => assert.throws(() => D.valider(m), /sauvegarde/i, 'cas ' + i));
 });
 test('les champs inconnus ne passent pas', () => {
@@ -266,6 +291,15 @@ test('données abîmées : on reprend la copie et on garde l’original', () => 
   assert.strictEqual(s.m[D.CLE + ':abime'], '{"abim');
   s.m[D.CLE + ':copie'] = 'x';
   assert.deepStrictEqual(D.charger(s), { etat: null, probleme: 'illisible' });
+});
+test('tout réinitialiser efface nos données, et seulement les nôtres', () => {
+  const s = faux(); const e = etat(); D.enregistrer(e, s); D.enregistrer(e, s);
+  s.m[D.CLE + ':abime'] = 'x'; s.m['journal:v1'] = 'autre app';
+  assert.strictEqual(D.toutEffacer(s), true);
+  assert.deepStrictEqual(s.m, { 'journal:v1': 'autre app' });
+  assert.deepStrictEqual(D.charger(s), { etat: null, probleme: null });
+  s.removeItem = () => { throw new Error('refusé'); };
+  assert.strictEqual(D.toutEffacer(s), false);
 });
 test('stockage plein : l’échec est signalé', () => {
   const s = faux(); s.setItem = () => { throw new Error('plein'); };
