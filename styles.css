@@ -68,7 +68,7 @@ button, .bouton {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-button:focus-visible, .bouton:focus-within, input:focus-visible, summary:focus-visible, svg:focus-visible {
+button:focus-visible, .bouton:focus-within, input:focus-visible, select:focus-visible, summary:focus-visible, svg:focus-visible {
   outline: 3px solid var(--serie);
   outline-offset: 2px;
 }
@@ -91,7 +91,7 @@ button:focus-visible, .bouton:focus-within, input:focus-visible, summary:focus-v
 .bouton:active { opacity: .7; }
 .bouton input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
-input[type=time], input[type=number] {
+input[type=time], input[type=number], select {
   font: inherit;
   color: var(--encre);
   background: var(--page);
